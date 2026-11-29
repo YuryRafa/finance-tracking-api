@@ -1,6 +1,7 @@
 import { useState } from "react";
 import TransactionCard from "./components/TransactionCard";
-import type { Transaction } from "./types/transaction";
+import type { Transaction, TransactionInput } from "./types/transaction";
+import TransactionForm from "./components/TransactionForm";
 
 const sampleTransaction: Transaction = {
   id: "09cbf6a4-e7dd-46a8-b92e-1e6eaf9cfb31",
@@ -16,28 +17,29 @@ function App() {
     sampleTransaction,
   ]);
 
+  function handleAddTransaction(input:TransactionInput){
+    const newTransaction: Transaction ={
+      ...input,
+      id: crypto.randomUUID(),
+      userId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+
+    };
+
+    setTransactions([newTransaction, ...transactions])
+
+  }
+
   return (
     <div>
+      <TransactionForm onSubmit={handleAddTransaction}/>
       <h1>Finance Tracker</h1>
 
       {transactions.map((transaction) => (
         <TransactionCard key={transaction.id} transaction={transaction} />
       ))}
 
-      <button onClick={() => {
-        const newTransaction: Transaction = {
-          id: crypto.randomUUID(),
-          title: "Food",
-          amount: 200,
-          userId: crypto.randomUUID(),
-          type:'EXPENSE',
-          createdAt: new Date().toISOString()
-
-        }
-
-        setTransactions([newTransaction, ...transactions]);
-      }}
-      >
+      <button>
         Add transaction
       </button>
       
