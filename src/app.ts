@@ -1,11 +1,25 @@
 import fastify from 'fastify';
+import fastifyCors from '@fastify/cors';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import jwtPlugin from '@/config/jwt.js';
 import { authRoutes } from '@/routes/auth-routes.js';
 import { transactionsRoutes } from '@/routes/transactions-routes.js';
+import { env } from '@/env/index.js';
 
 export const app = fastify();
+
+const allowedOrigins = env.CORS_ORIGIN
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+await app.register(fastifyCors, {
+  origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Authorization', 'Content-Type'],
+});
 
 await app.register(fastifySwagger, {
   openapi: {
