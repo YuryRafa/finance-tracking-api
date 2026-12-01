@@ -1,246 +1,380 @@
-# 💸 Transactions Tracker API
+# Transactions API
 
-A RESTful API for personal finance management built with Fastify, Prisma, and TypeScript. Track your incomes and expenses, view summaries, and manage your financial data securely.
+A REST API for personal finance management built with Fastify, Prisma, PostgreSQL, Zod, and TypeScript. It supports user authentication and creates, lists, updates, summarizes, and removes transactions owned by the authenticated user.
 
----
+## Tech stack
 
-## 🛠 Tech Stack
-
-- **Runtime**: Node.js
-- **Framework**: Fastify
-- **ORM**: Prisma
-- **Database**: PostgreSQL
-- **Language**: TypeScript
-- **Auth**: JWT (access + refresh tokens)
-- **Validation**: Zod
-- **Testing**: Vitest
-- **Docs**: Swagger UI (`@fastify/swagger`)
-
----
-
-## 📁 Project Structure
-
-```
-src/
-├── @types/                        # Global TypeScript interfaces
-│   ├── auth-interfaces.ts
-│   └── transactions-interfaces.ts
-├── config/
-│   ├── prisma.ts                  # Prisma client instance
-│   └── jwt.ts                     # JWT Fastify plugin
-├── env/
-│   └── index.ts                   # Environment variable validation
-├── generated/
-│   └── prisma/                    # Prisma generated client
-├── middlewares/
-│   └── verify-middleware.ts       # JWT auth guard
-├── modules/
-│   ├── auth/
-│   │   ├── auth-controller.ts
-│   │   ├── auth-repository.ts
-│   │   ├── auth-schemas.ts        # Zod schemas + OpenAPI definitions
-│   │   ├── auth-service.ts
-│   │   ├── auth-service-factory.ts
-│   │   └── in-memory-auth-repository.ts
-│   └── transactions/
-│       ├── transactions-controller.ts
-│       ├── transactions-repository.ts
-│       ├── transactions-schemas.ts
-│       ├── transactions-service.ts
-│       ├── transactions-service-factory.ts
-│       └── in-memory-transactions-repository.ts
-├── routes/
-│   ├── auth-routes.ts
-│   └── transactions-routes.ts
-├── utils/
-│   ├── app-error.ts               # Custom error class
-│   └── auth-helper.ts             # Password hashing + token generation
-├── app.ts
-└── server.ts
-```
-
----
-
-## ⚙️ Getting Started
-
-### Prerequisites
-
-- Node.js 18+
+- Node.js 22
+- Fastify 5
+- TypeScript
+- Prisma 7
 - PostgreSQL
+- Zod
+- JWT
+- bcrypt
+- Vitest and Supertest
+- Swagger UI
+- React, TypeScript, and Vite in the frontend
 
-### Installation
+## Project structure
 
-```bash
-# Clone the repository
-git clone https://github.com/your-username/transactions-tracker-api.git
-cd transactions-tracker-api
-
-# Install dependencies
-npm install
-
-# Set up environment variables
-cp .env.example .env
+```text
+.
+├── prisma/
+│   ├── migrations/            # Database migrations
+│   └── schema.prisma          # User and Transaction models
+├── src/
+│   ├── @types/                # Shared TypeScript interfaces
+│   ├── config/                # Prisma and JWT configuration
+│   ├── env/                   # Environment variable validation
+│   ├── generated/prisma/      # Generated Prisma client
+│   ├── middlewares/           # Authentication middleware
+│   ├── modules/
+│   │   ├── auth/              # Auth controller, service, repository, and schemas
+│   │   └── transactions/      # Transaction controller, service, repository, and schemas
+│   ├── routes/                # Fastify route registration
+│   ├── utils/                 # Application errors and auth helpers
+│   ├── app.ts                 # Fastify plugins and route setup
+│   └── server.ts              # HTTP server startup
+├── test/
+│   ├── auth.test.ts
+│   └── transactions.test.ts
+├── frontend/
+│   ├── public/
+│   └── src/
+├── build/                     # Compiled application output
+├── Dockerfile
+├── docker-compose.yml
+├── docker-entrypoint.sh
+├── package.json
+├── prisma.config.ts
+└── vitest.config.ts
 ```
 
-### Environment Variables
+## Requirements
+
+- Node.js 22 or newer
+- npm
+- PostgreSQL
+- Docker and Docker Compose for containerized execution
+
+## Configuration
+
+Create a `.env` file in the project root:
 
 ```env
-DATABASE_URL="postgresql://user:password@localhost:5432/transactions_db"
-JWT_SECRET="your_jwt_secret"
+NODE_ENV=development
+DATABASE_URL=postgresql://transactions_user:transactions_password@localhost:5436/transactions_api
 PORT=3000
+CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
+JWT_SECRET=replace-with-a-secret-of-at-least-32-characters
+JWT_REFRESH_SECRET=replace-with-a-different-secret-of-at-least-32-characters
 ```
 
-### Database Setup
+For tests, environment variables can be loaded from `.env.test`.
+
+## Local setup
 
 ```bash
-# Run migrations
-npx prisma migrate dev
-
-# Generate Prisma client
+npm install
 npx prisma generate
+npx prisma migrate dev
+npm run dev
 ```
 
-### Running the Server
+The default application URL is `http://localhost:3000` when `PORT=3000`. The API also provides Swagger UI at `http://localhost:3000/docs`.
+
+## Docker setup
 
 ```bash
-# Development
-npm run dev
-
-# Production
-npm run build
-npm start
+export JWT_SECRET="replace-with-a-secret-of-at-least-32-characters"
+export JWT_REFRESH_SECRET="replace-with-a-different-secret-of-at-least-32-characters"
+docker compose up --build
 ```
 
-### API Documentation
+Docker Compose starts PostgreSQL on host port `5436` and the API on host port `3000`. Set `PORT=3000` in the API service environment if changing the compose configuration; the application's validated `PORT` value defaults to `3000`.
 
-With the server running, visit:
+The API container entrypoint runs `prisma migrate deploy` before starting the server.
 
-```
-http://localhost:3000/docs
-```
+## API overview
 
----
+Base URLs:
 
-## 🔐 Authentication
+- API: `http://localhost:3000`
+- Swagger UI: `http://localhost:3000/docs`
 
-All transaction routes require a Bearer token in the `Authorization` header:
+Protected endpoints require an access token:
 
-```
+```http
 Authorization: Bearer <accessToken>
 ```
 
-Tokens are obtained via `/auth/login`. Use `/auth/refresh` to rotate them before expiry.
+## Endpoints
 
----
+### Health
 
-## 📡 API Endpoints
+| Method | Endpoint | Authentication | Description |
+| --- | --- | --- | --- |
+| GET | `/` | No | Returns API status and process uptime |
 
-### Auth
-
-| Method | Route            | Description                  | Auth |
-|--------|------------------|------------------------------|------|
-| POST   | `/auth/register` | Register a new user          | ❌   |
-| POST   | `/auth/login`    | Login and receive tokens     | ❌   |
-| POST   | `/auth/refresh`  | Refresh access token         | ❌   |
-| POST   | `/auth/logout`   | Invalidate refresh token     | ✅   |
-
-### Transactions
-
-| Method | Route                        | Description                        | Auth |
-|--------|------------------------------|------------------------------------|------|
-| POST   | `/transactions/create`       | Create a new transaction           | ✅   |
-| GET    | `/transactions/list`         | List all user transactions         | ✅   |
-| GET    | `/transactions/summary`      | Get income/expense/balance summary | ✅   |
-| GET    | `/transactions/:id`          | Get a transaction by ID            | ✅   |
-| PUT    | `/transactions/update/:id`   | Update a transaction               | ✅   |
-| DELETE | `/transactions/remove/:id`   | Delete a transaction               | ✅   |
-
----
-
-## 📊 Summary Response
+Example response:
 
 ```json
 {
-  "income": 3000.00,
-  "expense": 1500.00,
-  "balance": 1500.00
+  "status": "ok",
+  "uptime": 12.34
 }
 ```
 
----
+### Authentication
 
-## 🧪 Running Tests
+| Method | Endpoint | Authentication | Description |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | No | Registers a user |
+| POST | `/auth/login` | No | Authenticates a user and returns access and refresh tokens |
+| POST | `/auth/refresh` | No | Rotates access and refresh tokens |
+| POST | `/auth/logout` | Bearer access token | Clears the user's stored refresh token |
 
-```bash
-npm run test
+#### POST `/auth/register`
+
+Request body:
+
+```json
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "secure-password"
+}
 ```
 
-Tests use an in-memory repository — no database required. Both `AuthService` and `TransactionsService` are fully covered.
+Constraints:
 
----
+- `name`: string, at least 2 characters
+- `email`: valid email address
+- `password`: string, at least 6 characters
 
-## ✅ Checklist
+Success response: `201`
 
-### Auth
-- [x] Register (`POST /auth/register`)
-- [x] Login (`POST /auth/login`)
-- [x] Refresh token (`POST /auth/refresh`)
-- [x] Logout (`POST /auth/logout`)
-- [x] JWT middleware (`verifyJwt`)
-- [x] Password hashing (bcrypt)
-- [x] Refresh token hashing + rotation
-- [ ] Email verification on register
-- [ ] Revoke all sessions (logout everywhere)
-- [ ] Rate limiting on auth routes
-- [ ] Password reset (`POST /auth/password`)
+```json
+{
+  "id": "b3e4f1f2-9e35-4eb2-a1c7-8b1d5f6c2a90",
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "createdAt": "2026-11-28T20:17:26.649Z",
+  "updatedAt": "2026-11-28T20:17:26.649Z"
+}
+```
+
+#### POST `/auth/login`
+
+Request body:
+
+```json
+{
+  "email": "jane@example.com",
+  "password": "secure-password"
+}
+```
+
+Success response: `200`
+
+```json
+{
+  "accessToken": "<jwt access token>",
+  "refreshToken": "<jwt refresh token>"
+}
+```
+
+#### POST `/auth/refresh`
+
+Request body:
+
+```json
+{
+  "refreshToken": "<jwt refresh token>"
+}
+```
+
+Success response: `200`
+
+```json
+{
+  "accessToken": "<jwt access token>",
+  "refreshToken": "<jwt refresh token>"
+}
+```
+
+#### POST `/auth/logout`
+
+No request body is required.
+
+Success response: `204`
 
 ### Transactions
-- [x] Create transaction (`POST /transactions/create`)
-- [x] List transactions (`GET /transactions/list`)
-- [x] Get transaction by ID (`GET /transactions/:id`)
-- [x] Delete transaction (`DELETE /transactions/remove/:id`)
-- [x] Update transaction (`PUT /transactions/update/:id`)
-- [x] Summary — income, expense, balance (`GET /transactions/summary`)
-- [ ] Filter by type, date range, amount range
-- [ ] Search by title
-- [ ] Pagination + total count on listing
-- [ ] Sort by date, amount, title
 
-### Categories
-- [ ] CRUD for categories
-- [ ] Attach category to transaction
-- [ ] Summary grouped by category
-- [ ] Monthly summary per category
+All transaction endpoints require a valid bearer access token.
 
-### Budgets
-- [ ] Create budget per category with spending limit
-- [ ] Track spent vs limit
-- [ ] Alert when budget is exceeded
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/transactions/create` | Creates a transaction |
+| GET | `/transactions/list` | Lists all transactions for the authenticated user |
+| GET | `/transactions/summary` | Returns income, expense, and balance totals |
+| GET | `/transactions/:id` | Gets one owned transaction |
+| PUT | `/transactions/update/:id` | Updates one owned transaction |
+| DELETE | `/transactions/remove/:id` | Deletes one owned transaction |
 
-### Recurring Transactions
-- [ ] Create recurring rules (weekly, monthly, yearly)
-- [ ] Auto-generate transactions from rules
-- [ ] Pause/cancel recurring transactions
+#### POST `/transactions/create`
 
+Request body:
 
-### Reports
-- [ ] Monthly income vs expense breakdown
-- [ ] Cash flow over time
-- [ ] Biggest expense categories
-- [ ] Export to CSV/PDF
+```json
+{
+  "title": "Monthly salary",
+  "amount": 3000,
+  "type": "INCOME"
+}
+```
 
-### Developer Experience
-- [x] Repository pattern (decoupled from Prisma)
-- [x] In-memory repositories for unit tests
-- [x] Unit tests with Vitest — Auth + Transactions
-- [x] OpenAPI/Swagger documentation
-- [x] Zod validation on all inputs
-- [x] Custom `AppError` class with status codes
-- [x] Service factory pattern
-- [ ] Integration tests with real test database
-- [ ] Seed script for development data
-- [ ] API versioning (`/v1/`)
-- [ ] Request logging with correlation IDs
-- [ ] Health check endpoint (`GET /health`)
+`amount` must be positive. `type` must be `INCOME` or `EXPENSE`.
 
----
+Success response: `201`
+
+```json
+{
+  "id": "09cbf6a4-e7dd-46a8-b92e-1e6eaf9cfb31",
+  "title": "Monthly salary",
+  "amount": 3000,
+  "type": "INCOME",
+  "userId": "b3e4f1f2-9e35-4eb2-a1c7-8b1d5f6c2a90",
+  "createdAt": "2026-11-28T20:17:26.649Z"
+}
+```
+
+#### GET `/transactions/list`
+
+Success response: `200`
+
+```json
+[
+  {
+    "id": "09cbf6a4-e7dd-46a8-b92e-1e6eaf9cfb31",
+    "title": "Monthly salary",
+    "amount": 3000,
+    "type": "INCOME",
+    "userId": "b3e4f1f2-9e35-4eb2-a1c7-8b1d5f6c2a90",
+    "createdAt": "2026-11-28T20:17:26.649Z"
+  }
+]
+```
+
+#### GET `/transactions/summary`
+
+Success response: `200`
+
+```json
+{
+  "income": 3000,
+  "expense": 1500,
+  "balance": 1500
+}
+```
+
+#### GET `/transactions/:id`
+
+The `id` path parameter identifies the transaction.
+
+Success response: `200`
+
+```json
+{
+  "id": "09cbf6a4-e7dd-46a8-b92e-1e6eaf9cfb31",
+  "title": "Monthly salary",
+  "amount": 3000,
+  "type": "INCOME",
+  "userId": "b3e4f1f2-9e35-4eb2-a1c7-8b1d5f6c2a90",
+  "createdAt": "2026-11-28T20:17:26.649Z"
+}
+```
+
+#### PUT `/transactions/update/:id`
+
+At least one field must be provided:
+
+```json
+{
+  "title": "Updated salary",
+  "amount": 3200,
+  "type": "INCOME"
+}
+```
+
+Success response: `200`
+
+```json
+{
+  "id": "09cbf6a4-e7dd-46a8-b92e-1e6eaf9cfb31",
+  "title": "Updated salary",
+  "amount": 3200,
+  "type": "INCOME",
+  "userId": "b3e4f1f2-9e35-4eb2-a1c7-8b1d5f6c2a90",
+  "createdAt": "2026-11-28T20:17:26.649Z",
+  "updatedAt": "2026-11-28T21:00:00.000Z"
+}
+```
+
+#### DELETE `/transactions/remove/:id`
+
+Success response: `204`
+
+## Status codes
+
+| Code | Meaning |
+| --- | --- |
+| 200 | Request completed successfully |
+| 201 | Resource created |
+| 204 | Request completed without a response body |
+| 400 | Invalid request body or no update fields |
+| 401 | Invalid credentials or refresh token |
+| 403 | Missing or invalid bearer access token |
+| 404 | User-owned transaction not found |
+| 409 | Email already registered |
+| 500 | Unexpected server error |
+
+## Database
+
+The Prisma schema defines two main models:
+
+- `User`: id, name, email, password hash, refresh token, timestamps
+- `Transaction`: id, title, amount, type, user id, timestamps
+
+Transaction type values:
+
+- `INCOME`
+- `EXPENSE`
+
+Deleting a user cascades to that user's transactions.
+
+## Testing
+
+Run the test suite:
+
+```bash
+npm test
+```
+
+Run it in one pass:
+
+```bash
+npm test -- --run
+```
+
+The tests use in-memory repositories for authentication and transaction behavior.
+
+## Build
+
+```bash
+npx prisma generate
+npm run build
+```
+
+The compiled server is written to `build/server.js`.
