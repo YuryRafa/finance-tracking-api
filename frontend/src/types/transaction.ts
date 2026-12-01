@@ -9,10 +9,10 @@ export type Transaction = {
 }
 
 
-export type TransactionInput = {
+export type TransactionDto = {
     title: string;
     amount: number;
     type:'INCOME' | 'EXPENSE'
 }
 
-export type TransactionUpdateInput = Partial<TransactionInput> & { id: string };
+export type TransactionUpdateDto = Partial<TransactionDto> & { id: string };
